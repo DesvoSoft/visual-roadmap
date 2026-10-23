@@ -11,8 +11,12 @@
 </p>
 
 <p align="center">
+  <code>npx visual-roadmap</code> · <a href="#quick-start">Quick start</a> · <a href="#what-you-see">What you see</a> · <a href="#commands">Commands</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/DesvoSoft/visual-roadmap/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/DesvoSoft/visual-roadmap/actions/workflows/ci.yml/badge.svg" /></a>
-  <a href="https://github.com/DesvoSoft/visual-roadmap/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/DesvoSoft/visual-roadmap?color=00b4ff" /></a>
+  <a href="https://www.npmjs.com/package/visual-roadmap"><img alt="npm" src="https://img.shields.io/npm/v/visual-roadmap?color=00b4ff" /></a>
   <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-00b4ff.svg" />
   <img alt="Node.js 18+" src="https://img.shields.io/badge/node-18+-00b4ff.svg" />
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-00b4ff.svg" /></a>
@@ -87,10 +91,12 @@ Paste this into any agent that has a shell:
 | Your setup | What you get |
 | --- | --- |
 | **Claude Code** (`CLAUDE.md` or `.claude/` present) | A skill in `.claude/skills/visual-roadmap/`, loaded only when relevant, and hooks in `.claude/settings.json` |
-| **Codex, Cursor, Gemini, Copilot…** | `SKILL.md` at the root, or in `.visual-roadmap/` if that name is taken |
-| **Every setup** | A three-bullet block in whichever of `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules` or `.github/copilot-instructions.md` exist (`AGENTS.md` is created if none do) |
+| **Codex** (`.codex/` present) | `SKILL.md` and hooks in `.codex/hooks.json` (trust them once with `/hooks`) |
+| **Cursor** (`.cursor/` or `.cursorrules` present) | `SKILL.md` and hooks in `.cursor/hooks.json` |
+| **Gemini, Copilot, others** | `SKILL.md` at the root, or in `.visual-roadmap/` if that name is taken |
+| **Every setup** | A three-bullet block in whichever of `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules` or `.github/copilot-instructions.md` exist (`AGENTS.md` is created if none do), and a git `commit-msg` hook that links commits to the active task |
 
-Skip parts with `--no-agents` or `--no-hooks`. `--force` overwrites existing files, `ROADMAP.md` included.
+Skip parts with `--no-agents`, `--no-hooks` or `--no-git-hook`. `--force` overwrites existing files, `ROADMAP.md` included.
 
 </details>
 
