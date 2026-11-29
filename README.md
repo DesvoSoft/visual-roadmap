@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <code>npx visual-roadmap</code> · <a href="#quick-start">Quick start</a> · <a href="#what-you-see">What you see</a> · <a href="#commands">Commands</a>
+  <code>npx visual-roadmap</code> · <a href="#quick-start">Quick start</a> · <a href="#claude-code-plugin">Claude Code plugin</a> · <a href="#what-you-see">What you see</a> · <a href="#commands">Commands</a>
 </p>
 
 <p align="center">
@@ -96,9 +96,26 @@ Paste this into any agent that has a shell:
 | **Gemini, Copilot, others** | `SKILL.md` at the root, or in `.visual-roadmap/` if that name is taken |
 | **Every setup** | A three-bullet block in whichever of `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules` or `.github/copilot-instructions.md` exist (`AGENTS.md` is created if none do), and a git `commit-msg` hook that links commits to the active task |
 
-Skip parts with `--no-agents`, `--no-hooks` or `--no-git-hook`. `--force` overwrites existing files, `ROADMAP.md` included.
+Skip parts with `--no-agents`, `--no-hooks` or `--no-git-hook`. `init --plugin` writes `ROADMAP.md` and nothing else, for projects that use the Claude Code plugin. `--force` overwrites existing files, `ROADMAP.md` included.
 
 </details>
+
+### Claude Code plugin
+
+With Claude Code there is nothing to set up per project. Install the plugin once:
+
+```text
+/plugin install visual-roadmap --marketplace DesvoSoft/visual-roadmap
+```
+
+From a shell it is `claude plugin install visual-roadmap --marketplace DesvoSoft/visual-roadmap`. Then, in any project, type `/roadmap init` and ask Claude to plan the work.
+
+- **A pane beside the chat** with the task in progress, its elapsed time and ETA, what is blocked and what comes next. It follows every roadmap command the agent runs, and the status line carries the same in one line (`▶ T004 Search filters · 23m · ETA 14:30`).
+- **`/roadmap`** opens the pane, `/roadmap init` creates `ROADMAP.md`, `/roadmap web` opens the full timeline in the browser, `/roadmap close` hides the pane.
+- **The skill and the hooks come with the plugin**, so nothing is written to `.claude/`, and projects without a `ROADMAP.md` are left alone. A project that already ran `init` keeps working: the plugin notices its hooks and does not repeat them.
+- **The command is on the agent's PATH**: inside Claude Code, `visual-roadmap start T004` works without `npx` and without adding the package to the project.
+
+The pane opens by itself in projects that have a roadmap, when the terminal is wide enough to dock it; in a narrow one it waits for `/roadmap`. To keep it closed until you ask, turn `openPane` off with `/plugin configure visual-roadmap@visual-roadmap`. The plugin needs Node.js 18+ on the PATH. Other agents (Codex, Cursor, Gemini) use the `npx visual-roadmap` setup above.
 
 **Just want to look?** Clone this repository and run `npm run demo`. It plays a scripted agent session through the real CLI in a throwaway project while the viewer updates.
 
@@ -123,7 +140,7 @@ Also in the box: desktop notifications when a task finishes or blocks, a version
 
 ## It runs itself
 
-`init` installs hooks for the agents the project uses (Claude Code, Codex, Cursor), so the protocol holds even when the agent forgets:
+`init` installs hooks for the agents the project uses (Claude Code, Codex, Cursor), so the protocol holds even when the agent forgets. The [Claude Code plugin](#claude-code-plugin) brings the same four without `init`:
 
 | Hook | What it does |
 | --- | --- |
@@ -161,7 +178,7 @@ The agent's commands edit the nearest `ROADMAP.md` (or `--file`) and answer in o
 | --- | --- |
 | *(none)* or `up` | Set up what is missing and open the live viewer. Prints help when piped. |
 | `init --project "Name"` | Create the roadmap, the viewer and the agent setup. |
-| `live [--port 3579]` | Serve the viewer, watch `ROADMAP.md` and open the browser. |
+| `live [--port 3579] [--detach]` | Serve the viewer, watch `ROADMAP.md` and open the browser. `--detach` runs it in the background and answers in one line; it stops by itself after an hour with no viewer open. |
 | `serve --file path/ROADMAP.md` | Serve without opening the browser. |
 | `open` | Open the portable `roadmap.html`. |
 | `agents [--install]` | Print or install the block for `CLAUDE.md` / `AGENTS.md`. |
@@ -170,7 +187,7 @@ The agent's commands edit the nearest `ROADMAP.md` (or `--file`) and answer in o
 
 </details>
 
-All of them are run as `npx visual-roadmap <command>`.
+All of them are run as `npx visual-roadmap <command>`. Inside Claude Code with the plugin installed, `visual-roadmap <command>` is enough.
 
 ## How it works
 
@@ -193,12 +210,16 @@ npx visual-roadmap init
 
 Your `ROADMAP.md` is left as it is; the skill, the instructions block and the hooks are brought up to date. Release notes are in the [changelog](CHANGELOG.md).
 
+The Claude Code plugin updates on its own track: `claude plugin update visual-roadmap`, then `/reload-plugins` in an open session.
+
 ## Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
 | `npm install` fails with `ERESOLVE`, "damaged lockfile" or `Cannot destructure property 'package'` | The project uses pnpm or another manager. Install with that one, or let `npx visual-roadmap` pick it from the lockfile. |
-| Port 3579 is taken | `npx visual-roadmap live --port 3580` |
+| Port 3579 is taken | `npx visual-roadmap live --port 3580` (`live --detach` and `/roadmap web` move to the next free port by themselves) |
+| The plugin's pane does not show | Type `/roadmap`. It opens by itself only in a project with a `ROADMAP.md` and a terminal wide enough to dock it. |
+| The pane says Visual Roadmap could not run | The plugin calls `node`: install Node.js 18+ and make sure it is on the PATH of the terminal that starts Claude Code. |
 | The agent stopped updating the roadmap | Ask it to run `npx visual-roadmap status`. With Claude Code, reinstall the hooks: `npx visual-roadmap hooks --install`. |
 | Codex or Cursor ignores the protocol | `npx visual-roadmap agents --install` puts the block back in `AGENTS.md` / `.cursorrules`. |
 | Warnings after editing the file by hand | `npx visual-roadmap check` lists each problem and its fix. |
@@ -218,6 +239,7 @@ npm test               # node:test, no frameworks
 npm run build          # rebuild dist/roadmap.html after editing viewer/
 npm run demo           # watch a scripted agent session in the live viewer
 npm run screenshots    # regenerate the images in this README (needs Edge or Chrome)
+claude plugin test .   # the Claude Code pane (hooks/register.test.tsx)
 ```
 
 [AGENTS.md](AGENTS.md) maps where each kind of change goes, and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the local workflow *(Spanish)*. Design notes for shipped features are in [docs/design/](docs/design/). Bugs and ideas go in [issues](https://github.com/DesvoSoft/visual-roadmap/issues).

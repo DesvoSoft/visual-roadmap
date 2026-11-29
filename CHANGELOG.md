@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Claude Code plugin: `/plugin install visual-roadmap --marketplace DesvoSoft/visual-roadmap`. It brings the skill and the hooks, so a project needs no setup beyond its `ROADMAP.md`, and adds a pane beside the chat (task in progress, elapsed time, ETA, blocked and next tasks, problems), a status line entry and `/roadmap` (`init`, `web`, `close`). Projects without a roadmap are left alone, and a project that already has the hooks from `init` does not get them twice. The plugin also puts `visual-roadmap` on the PATH of the commands the agent runs, so no `npx` and no dev dependency are needed.
+- `live --detach`: starts the viewer in the background and answers in one line with its address. It reuses a viewer that already shows the same roadmap, moves to the next port when the one asked for is taken, and stops by itself after an hour with no viewer open (`serve --idle-exit <minutes>`).
+- `init --plugin`: writes `ROADMAP.md` and nothing else.
+
+### Changed
+- `live` uses the nearest `ROADMAP.md` upwards, as the agent commands do, instead of only the current directory.
+
+### Fixed
+- `init --modular` no longer warns about a `viewer/log.js` that does not exist.
+
 ## [0.7.0] - 2026-10-23
 
 ### Added

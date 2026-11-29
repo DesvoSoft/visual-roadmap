@@ -1,0 +1,19 @@
+{
+  "name": "visual-roadmap",
+  "version": "0.7.0",
+  "description": "Live roadmap inside Claude Code: a pane with the current task, ETA and what comes next, kept current by the agent with one-line commands.",
+  "author": { "name": "DesvoSoft" },
+  "homepage": "https://github.com/DesvoSoft/visual-roadmap#readme",
+  "repository": "https://github.com/DesvoSoft/visual-roadmap",
+  "license": "MIT",
+  "keywords": ["roadmap", "progress", "eta", "tasks"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "openPane": {
+      "type": "boolean",
+      "title": "Open the roadmap pane at session start",
+      "description": "Opens the pane by itself in projects that have a ROADMAP.md. Off: open it with /roadmap.",
+      "default": true
+    }
+  }
+}

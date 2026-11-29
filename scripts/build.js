@@ -92,3 +92,8 @@ fs.writeFileSync(destFile, html, 'utf8');
 const sizeKb = (fs.statSync(destFile).size / 1024).toFixed(1);
 console.log(`✅ Bundle standalone generado con éxito: ${destFile} (${sizeKb} KB)`);
 console.log(`🚀 Este archivo único puede copiarse a cualquier proyecto sin servidores ni dependencias.`);
+
+/* The Claude Code plugin ships the same protocol init installs */
+const skillCopy = path.join(ROOT, 'skills', 'visual-roadmap', 'SKILL.md');
+fs.mkdirSync(path.dirname(skillCopy), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'SKILL.md'), skillCopy);

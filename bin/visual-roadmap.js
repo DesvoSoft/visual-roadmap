@@ -21,7 +21,7 @@ const ARGS    = process.argv.slice(2);
 const BARE    = !ARGS[0] || (ARGS[0].startsWith('-') && !['--help', '-h', '--version', '-v'].includes(ARGS[0]));
 const CMD     = BARE ? (process.stdout.isTTY ? 'up' : 'help') : ARGS[0];
 const POS     = [];
-const BOOLEAN_FLAGS = new Set(['force', 'modular', 'json', 'strict', 'no-agents', 'install', 'hooks', 'no-hooks', 'brief', 'final', 'no-install', 'no-open', 'no-git-hook']);
+const BOOLEAN_FLAGS = new Set(['force', 'modular', 'json', 'strict', 'no-agents', 'install', 'hooks', 'no-hooks', 'brief', 'final', 'no-install', 'no-open', 'no-git-hook', 'plugin', 'detach']);
 const FLAGS   = parseFlags(BARE ? ARGS : ARGS.slice(1));
 
 /* ── utils ───────────────────────────────────────────── */
@@ -64,7 +64,6 @@ const VIEWER_FILES = [
   'watcher.js',
   'board.js',
   'timeline.js',
-  'log.js',
   'app.js'
 ];
 
@@ -98,6 +97,16 @@ function cmdInit({ quiet = false } = {}) {
     .toISOString().slice(0, 16).replace('T', ' ');
   const viewerDir   = path.join(CWD, FLAGS['viewer-dir'] || 'visual-roadmap');
   const roadmapFile = path.join(CWD, FLAGS.file || 'ROADMAP.md');
+
+  /* The Claude Code plugin already carries the skill, the hooks and the viewer:
+     the project only needs its roadmap. One line, nothing else written. */
+  if (FLAGS.plugin) {
+    if (fs.existsSync(roadmapFile) && !FLAGS.force) { warn(`${path.relative(CWD, roadmapFile)} already exists — use --force to overwrite`); return; }
+    fs.writeFileSync(roadmapFile, fs.readFileSync(path.join(SELF, 'templates', 'ROADMAP.seed.md'), 'utf8')
+      .replace(/\[PROJECT_NAME\]/g, projectName).replace(/\[OWNER\]/g, owner).replace(/\[NOW\]/g, now));
+    ok(`Created  → ${path.relative(CWD, roadmapFile)}`);
+    return;
+  }
 
   log('');
   log(gold('  ╔═══════════════════════════════╗'));
@@ -233,7 +242,8 @@ function cmdServe() {
   }
 
   /* Delegate to lib/server.js */
-  require('../lib/server.js').serve({ file, port });
+  const idleMinutes = parseFloat(FLAGS['idle-exit']);
+  require('../lib/server.js').serve({ file, port, idleExitMs: idleMinutes > 0 ? idleMinutes * 60000 : 0 });
 }
 
 function cmdSkill() {
@@ -251,14 +261,59 @@ function cmdSkill() {
 
 function cmdLive() {
   const port = parseInt(FLAGS.port || '3579', 10);
-  const file = path.resolve(CWD, FLAGS.file || 'ROADMAP.md');
+  const file = roadmapPath();
   if (!fs.existsSync(file)) {
     err(`File not found: ${file}`);
     process.exitCode = 1;
     return;
   }
+  if (FLAGS.detach) { liveDetached(file, port); return; }
   const server = require('../lib/server.js').serve({ file, port });
   if (!FLAGS['no-open']) server.once('listening', () => openUrl(`http://127.0.0.1:${port}/`));
+}
+
+/* live --detach: the viewer without a terminal held open. Reuses a server that already
+   shows this roadmap, skips ports taken by something else, and answers in one line.
+   The background server stops by itself after an hour with no viewer connected. */
+function liveDetached(file, port) {
+  const http = require('http');
+  const probe = p => new Promise(resolve => {
+    const req = http.get({ host: '127.0.0.1', port: p, path: '/content', timeout: 800 }, res => {
+      let body = '';
+      res.on('data', c => { body += c; });
+      res.on('end', () => { try { resolve({ file: JSON.parse(body).file }); } catch { resolve({ foreign: true }); } });
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(null));
+  });
+  const same = other => Boolean(other) && path.resolve(other).toLowerCase() === file.toLowerCase();
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const finish = (p, note) => {
+    const url = `http://127.0.0.1:${p}/`;
+    if (!FLAGS['no-open']) { try { openUrlQuiet(url); } catch {} }
+    ok(`Viewer ${url}${note}`);
+  };
+  (async () => {
+    for (let p = port; p < port + 10; p++) {
+      const found = await probe(p);
+      if (found && same(found.file)) return finish(p, ' (already running)');
+      if (found) continue;   /* another roadmap, or another program, owns this port */
+      const child = spawn(process.execPath, [path.join(SELF, 'bin', 'visual-roadmap.js'), 'serve', '--file', file, '--port', String(p), '--idle-exit', '60'],
+        { cwd: path.dirname(file), detached: true, stdio: 'ignore', windowsHide: true });
+      let exited = false;
+      child.once('exit', () => { exited = true; });
+      child.once('error', () => { exited = true; });
+      for (let i = 0; i < 32 && !exited; i++) {
+        await sleep(125);
+        if (same((await probe(p))?.file)) { child.unref(); return finish(p, ` (pid ${child.pid})`); }
+      }
+      /* The port could not be bound (reserved by the system, or held by something
+         that does not speak HTTP): try the next one. */
+      if (!exited) { try { child.kill(); } catch {} }
+    }
+    err(`The viewer did not start on ports ${port}–${port + 9}. Try  visual-roadmap live --port ${port + 10}`);
+    process.exitCode = 1;
+  })();
 }
 
 /* One command from nothing to the live viewer: add the package to a JS project,
@@ -289,10 +344,14 @@ function cmdOpen() {
   openUrl('file://' + htmlPath.replace(/\\/g, '/'));
 }
 
+function openUrlQuiet(url) {
+  if (process.platform === 'win32') execSync(`cmd.exe /d /c start "" "${url}"`, { stdio: 'ignore' });
+  else execSync(`${process.platform === 'darwin' ? 'open' : 'xdg-open'} "${url}"`, { stdio: 'ignore' });
+}
+
 function openUrl(url) {
   try {
-    if (process.platform === 'win32') execSync(`cmd.exe /d /c start "" "${url}"`, { stdio: 'ignore' });
-    else execSync(`${process.platform === 'darwin' ? 'open' : 'xdg-open'} "${url}"`, { stdio: 'ignore' });
+    openUrlQuiet(url);
     ok(`Opening: ${url}`);
   } catch {
     info(`Open manually: ${url}`);
@@ -313,7 +372,7 @@ function cmdHelp() {
   log('  ' + bold('up') + '             Set up and open the live viewer (also: bare visual-roadmap)');
   log('  ' + bold('init') + '           Bootstrap ROADMAP.md + viewer in the current directory');
   log('  ' + bold('serve') + '          Start SSE server for live updates without File System API');
-  log('  ' + bold('live') + '           Start server and open the live viewer');
+  log('  ' + bold('live') + '           Start server and open the live viewer (--detach: in the background, one line)');
   log('  ' + bold('open') + '           Open the viewer in the default browser');
   log('  ' + bold('skill') + '          Print the SKILL.md path for AI agent configuration');
   log('  ' + bold('agents') + '         Print (or --install) the CLAUDE.md / AGENTS.md snippet');
@@ -348,10 +407,12 @@ function cmdHelp() {
   log('    --no-agents              Do not touch CLAUDE.md / AGENTS.md');
   log('    --hooks / --no-hooks     Force / skip Claude Code skill + hooks (auto if CLAUDE.md or .claude/)');
   log('    --no-git-hook            Do not install the git commit-msg hook');
+  log('    --plugin                 Only create ROADMAP.md (the Claude Code plugin brings the rest)');
   log('');
   log('  ' + bold('serve') + ':');
   log('    --file  ROADMAP.md       File to watch  (default: ./ROADMAP.md)');
   log('    --port  3579             SSE port       (default: 3579)');
+  log('    --idle-exit 60           Stop after this many minutes with no viewer connected');
   log('');
   log(bold('  Examples:'));
   log('');
@@ -537,12 +598,21 @@ function runHook() {
   }
 }
 
+function projectHasHooks(base) {
+  return ['settings.json', 'settings.local.json'].some(name => {
+    try { return /visual-roadmap[^\n]* hook /.test(fs.readFileSync(path.join(base, '.claude', name), 'utf8')); } catch { return false; }
+  });
+}
+
 function reactToHook(event, input) {
   /* stop_hook_active (Claude Code, Codex) / loop_count (Cursor): we already asked once */
   if (!['session-start', 'stop', 'post-tool-use', 'user-prompt-submit'].includes(event) || (event === 'stop' && (input.stop_hook_active || input.loop_count > 0))) return;
   const base = process.env.CLAUDE_PROJECT_DIR || (Array.isArray(input.workspace_roots) && input.workspace_roots[0]) || input.cwd || CWD;
   const file = FLAGS.file ? path.resolve(base, FLAGS.file) : path.join(base, 'ROADMAP.md');
   if (!fs.existsSync(file)) return;
+  /* Called by the Claude Code plugin: a project that ran `init` has these hooks in
+     its own settings, and two briefs or two reminders would be noise. */
+  if (FLAGS.plugin && projectHasHooks(base)) return;
   const Agent = require('../lib/agent.js');
   const text = fs.readFileSync(file, 'utf8');
   if (event === 'session-start') { hookSay(event, Agent.brief(text, Date.now(), lang(), observed(file))); return; }

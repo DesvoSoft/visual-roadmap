@@ -16,7 +16,7 @@ El usuario ve `ROADMAP.md` en vivo: tarea actual, tiempo, ETA y bloqueos. Manten
 
 ## Comandos
 
-Todos son `npx visual-roadmap …` y responden en una línea.
+Todos son `npx visual-roadmap …` y responden en una línea. Con el plugin de Claude Code instalado, `visual-roadmap …` a secas también funciona y es más rápido.
 
 | Cuándo | Comando |
 | --- | --- |

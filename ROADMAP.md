@@ -3,7 +3,7 @@ title: Visual Roadmap
 subtitle: HOJA DE RUTA
 owner: DesvoSoft
 started: 2026-10-23 01:05
-updated: 2026-10-23 13:33
+updated: 2026-11-28 23:38
 capacity: 1
 version: "0.1"
 ---
@@ -41,10 +41,18 @@ Hoja de ruta del propio proyecto: lo que falta para que más gente lo pruebe y c
 | T011 Show HN | planned | 0% | 30m | — | — | — | — |
 | T012 Posts en r/ClaudeAI, r/cursor y X con el GIF | planned | 0% | 45m | — | — | — | — |
 
+### v0.10 · Plugin de Claude Code
+
+| Item | Estado | Progreso | Esfuerzo | Inicio | Fin | Depende | Real | Nota |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T013 Plugin de Claude Code: panel en vivo, /roadmap, skill y hooks sin configurar el proyecto | done | 100% | 2h | 2026-11-28 23:38 | 2026-11-28 23:38 | — | 1.5h | claude plugin validate ok; claude plugin test 7/7; npm test 86/86; sesión headless con --plugin-dir: brief + status line |
+
 ## Estimaciones
 
 ## Últimos cambios
 
+- 23:38 | ✓ | T013 · Plugin de Claude Code: panel en vivo, /roadmap, skill y hooks sin configurar el proyecto — claude plugin validate ok; claude plugin test 7/7; npm test 86/86; sesión headless con --plugin-dir: brief + status line | +124 -13
+- 23:38 | ▶ | T013 · Plugin de Claude Code: panel en vivo, /roadmap, skill y hooks sin configurar el proyecto
 - 13:33 | ✓ | T003 · Primer npm publish manual y trusted publishing configurado — 0.7.0 en npm a mano; trusted publishing pendiente (npm devuelve 400) | +8 -0
 - 13:33 | ▶ | T003 · Primer npm publish manual y trusted publishing configurado
 - 01:48 | ✓ | T009 · Hooks para Cursor y Codex — agent-hooks.test.js: Cursor JSON + Codex stop/apply_patch | +346 -44

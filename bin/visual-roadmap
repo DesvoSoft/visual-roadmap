@@ -1,0 +1,4 @@
+#!/bin/sh
+# Claude Code puts a plugin's bin/ on the PATH of the commands the agent runs:
+# with the plugin installed, `visual-roadmap start T004` works without npx.
+exec node "$(dirname "$0")/visual-roadmap.js" "$@"

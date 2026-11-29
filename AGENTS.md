@@ -16,6 +16,7 @@ This file is for agents that **change this repository**. To *use* Visual Roadmap
 | Agent hooks (Claude Code, Codex, Cursor) | `reactToHook`, `HOOK_TARGETS`, `installHooks` in `bin/visual-roadmap.js`, `lib/shot-hook.js` | `test/agent-hooks.test.js`, `test/shot-hook.test.js` |
 | Git commit-msg hook | `lib/githook.js`, `commitMsgHook` in `bin/visual-roadmap.js` | `test/githook.test.js` |
 | One-command setup | `lib/setup.js`, `cmdUp` | `test/setup.test.js` |
+| Claude Code plugin (pane, status line, `/roadmap`) | `hooks/register.tsx`, `types/index.d.ts` (its state), `hooks/hooks.json` (command hooks, `--plugin`), `.claude-plugin/` | `claude plugin validate .` and `claude plugin test .` (`hooks/register.test.tsx`); `test/plugin.test.js` |
 
 ## Rules
 
@@ -24,13 +25,16 @@ This file is for agents that **change this repository**. To *use* Visual Roadmap
 - **Never rewrite the whole file.** Edits keep column order, CRLF line endings, unknown columns and prose intact.
 - **The viewer derives time.** Elapsed time, ETAs and overdue state are computed in the browser; commands only record events.
 - **Tests first** for behavior changes: `node:test`, no frameworks. Viewer modules are testable in Node when they guard `window` (`typeof window !== 'undefined' ? window : globalThis`).
+- **The plugin only draws.** `hooks/register.tsx` has no Node: it asks the CLI (`status --json`) through `$.process.run` and never parses `ROADMAP.md` itself. New facts go into `status`, then into the pane.
+- `skills/visual-roadmap/SKILL.md` is a copy of `SKILL.md` made by `npm run build`; `.claude-plugin/plugin.json` carries the same version as `package.json`. `npm test` fails when either drifts.
 - Record user-visible changes under `## [Unreleased]` in `CHANGELOG.md`.
 
 ## Commands
 
 ```bash
 npm test              # full suite, must stay green
-npm run build         # regenerate dist/roadmap.html after any viewer/ change
+npm run build         # regenerate dist/roadmap.html after any viewer/ change, and the plugin's copy of SKILL.md
+claude plugin test .  # the Claude Code pane, against the engine (needs Claude Code)
 npm run demo          # watch a scripted agent session in the live viewer (temp project, nothing in the repo changes)
 npm start             # serve examples/VOIDFRONT.md on http://127.0.0.1:3579
 npm run screenshots   # regenerate README images (needs Edge or Chrome)
@@ -49,4 +53,5 @@ scripts/    build · screenshots · simulate (demo)
 docs/       ROADMAP_FORMAT · DEVELOPMENT · design/ (specs and plans) · proposals/ (not implemented)
 examples/   Fictional demo roadmap
 test/       node:test suite
+.claude-plugin/ · hooks/ · skills/ · types/   Claude Code plugin (this repository is its own marketplace)
 ```

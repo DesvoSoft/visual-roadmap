@@ -1,0 +1,12 @@
+{
+  "name": "visual-roadmap",
+  "owner": { "name": "DesvoSoft" },
+  "metadata": { "description": "Visual Roadmap: see what your coding agent is doing, how far along it is, and when it will be done." },
+  "plugins": [
+    {
+      "name": "visual-roadmap",
+      "source": "./",
+      "description": "Live roadmap inside Claude Code: current task, ETA and what comes next, kept current by the agent."
+    }
+  ]
+}
