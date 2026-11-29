@@ -34,6 +34,7 @@ const EN = {
   tasks: 'tasks',
   projectEta: 'Project ETA',
   now: 'NOW',
+  recent: 'RECENT',
   next: 'NEXT',
   blocked: 'BLOCKED',
   attention: 'NEEDS ATTENTION',
@@ -44,6 +45,7 @@ const EN = {
   paused: 'paused',
   allDone: 'Everything planned is done.',
   noTasks: 'No tasks yet. Ask Claude to plan the work.',
+  noTasksShort: 'no tasks yet',
   none: 'This project has no ROADMAP.md yet.',
   create: 'Create roadmap',
   web: 'Open in browser',
@@ -64,6 +66,7 @@ const ES: typeof EN = {
   tasks: 'tareas',
   projectEta: 'ETA del proyecto',
   now: 'AHORA',
+  recent: 'RECIENTE',
   next: 'SIGUIENTE',
   blocked: 'BLOQUEADAS',
   attention: 'REQUIERE ATENCIÓN',
@@ -74,6 +77,7 @@ const ES: typeof EN = {
   paused: 'en pausa',
   allDone: 'Todo lo planificado está hecho.',
   noTasks: 'Aún no hay tareas. Pide a Claude que planifique el trabajo.',
+  noTasksShort: 'sin tareas aún',
   none: 'Este proyecto aún no tiene ROADMAP.md.',
   create: 'Crear roadmap',
   web: 'Abrir en el navegador',
@@ -115,7 +119,7 @@ export function summary(shot: RoadmapSnapshot): string | undefined {
     return `▶ ${a.id} ${cut(a.name, 32)} · ${span(a.elapsedMinutes)}${eta}`
   }
 
-  return `Roadmap ${s.done}/${s.total} · ${s.progress}%`
+  return s.total ? `Roadmap ${s.done}/${s.total} · ${s.progress}%` : `Roadmap · ${T.noTasksShort}`
 }
 
 const cli = ($: EngineInterface, ...args: string[]): string[] => [
@@ -185,10 +189,12 @@ export const register: Register = (on, options) => {
       description: 'Show the live roadmap pane (init: create ROADMAP.md · web: open the browser viewer · close)',
       argumentHint: '[init | web | close]',
     })
-    const shot = await refresh($)
-    /* In a project without a roadmap the plugin stays out of the way: no pane, and the
-       timer below does nothing until one exists. */
-    if (shot.hasRoadmap && e.isInteractive && options.openPane !== false) void openPane($)
+    /* Not awaited: the first prompt never waits for the roadmap to be read. In a project
+       without one the plugin stays out of the way: no pane, and the timer below does
+       nothing until one exists. */
+    void refresh($).then(shot => {
+      if (shot.hasRoadmap && e.isInteractive && options.openPane !== false) void openPane($)
+    })
     /* A task in progress has a running clock: read it every half minute. With none,
        the roadmap only changes by hand or from another session, so every five. */
     let ticks = 0
@@ -283,6 +289,7 @@ export const register: Register = (on, options) => {
       s.activity && s.activity.minutes != null && s.activity.state !== 'live'
         ? ` ${span(s.activity.minutes)}`
         : ''
+    const recent = (s.recent ?? []).slice(0, 3)
     const problems = s.issues.filter(i => i.level === 'error' || i.level === 'warn').slice(0, 3)
 
     return (
@@ -293,6 +300,14 @@ export const register: Register = (on, options) => {
           value={s.total ? s.progress / 100 : 0}
           valueText={`${s.progress}%`}
         />
+        {s.release && s.release.total > 0 && (
+          <Text>
+            {cut(`${s.release.id} · ${s.release.name}`, width - 8)}{' '}
+            <Text dimColor>
+              {s.release.done}/{s.release.total}
+            </Text>
+          </Text>
+        )}
         {s.projectEta && s.done < s.total && (
           <Text dimColor>
             {T.projectEta} {s.projectEta}
@@ -369,6 +384,15 @@ export const register: Register = (on, options) => {
               <Text color={p.level === 'error' ? 'error' : 'warning'}>
                 {p.level === 'error' ? '✗' : '⚠'} {p.text}
               </Text>
+            ))}
+          </Box>
+        )}
+
+        {recent.length > 0 && (
+          <Box marginTop={1} flexDirection="column">
+            <Text dimColor>{T.recent}</Text>
+            {recent.map(r => (
+              <Text dimColor>{cut(`${r.time} ${r.icon} ${r.text}`, width)}</Text>
             ))}
           </Box>
         )}

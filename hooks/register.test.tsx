@@ -3,7 +3,7 @@
    `process.run` stands for the CLI, answering what `status --json` would print. */
 
 import { expect, mock, test } from 'claude-code/testing'
-import type { TestBody } from 'claude-code/testing'
+import type { MockClock, TestBody } from 'claude-code/testing'
 
 import type { RoadmapStatus } from '../types'
 
@@ -52,9 +52,15 @@ const TYPED = {
 
 type Reply = { exitCode: number; stdout: string }
 
+/* The plugin reads the roadmap without holding the session's start: a test lets that
+   work finish before it looks. The clock only moves when the test moves it. */
+let clock: MockClock
+const settle = () => clock.advance(0)
+
 /** Stands for the engine and the CLI; returns what the plugin asked of them. */
 function engine(on: Parameters<TestBody>[1], reply: (argv: readonly string[]) => Reply) {
   const seen = { opened: 0, status: [] as (string | undefined)[], argv: [] as string[][] }
+  clock = mock.clock(on)
   on('command.register', () => ({ value: { command: 'roadmap' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('ui.open', () => {
@@ -84,6 +90,7 @@ const status = (s: RoadmapStatus) => (): Reply => ({ exitCode: 0, stdout: JSON.s
 test('the pane shows the task in progress, what is blocked and what comes next', async ($, on) => {
   const seen = engine(on, status(STATUS))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   expect(seen.opened).toBe(1)
   expect(seen.status.at(-1)).toMatch(/^▶ T003 Search filters recipes by ingre.* · 23m · ETA 14:30$/)
@@ -104,6 +111,7 @@ test('a passed ETA is said in the pane and in the status line', async ($, on) =>
   const late = { ...STATUS, active: { ...STATUS.active!, overdue: true, remainingMinutes: 0 } }
   const seen = engine(on, status(late))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   expect(seen.status.at(-1)).toMatch(/⚠ (ETA passed|ETA vencida)$/)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
@@ -125,6 +133,7 @@ test('a project with no roadmap gets no pane, and one press creates it', async (
       : { exitCode: 1, stdout: '✗  ROADMAP.md not found' }
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   expect(seen.opened).toBe(0)
   expect(seen.status.at(-1)).toBe(undefined)
@@ -142,6 +151,7 @@ test('a project with no roadmap gets no pane, and one press creates it', async (
 test('the openPane option keeps the pane closed until /roadmap', { options: { openPane: false } }, async ($, on) => {
   const seen = engine(on, status(STATUS))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
   expect(seen.opened).toBe(0)
 
   const ran = await $.command.run({ command: 'roadmap', args: '', ...TYPED })
@@ -156,6 +166,7 @@ test('/roadmap web starts the viewer in the background and keeps its address', a
       : status(STATUS)(),
   )
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   const ran = await $.command.run({ command: 'roadmap', args: 'web', ...TYPED })
   expect(ran.text).toBe('http://127.0.0.1:3580/')
@@ -171,6 +182,7 @@ test('the pane follows the roadmap commands the agent runs', async ($, on) => {
   const seen = engine(on, () => status(current)())
   on('tool.call', () => ({ result: {} }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
   const reads = seen.argv.length
 
   await $.tool.call({ tool: 'Bash', command: 'ls' })
@@ -186,6 +198,7 @@ test('a hand edit of ROADMAP.md refreshes the pane, any other edit does not', as
   const seen = engine(on, status(STATUS))
   on('tool.call', () => ({ result: {} }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
   const reads = seen.argv.length
 
   await $.tool.call({ tool: 'Edit', file_path: '/app/src/search.js', old_string: 'a', new_string: 'b' })
@@ -195,10 +208,10 @@ test('a hand edit of ROADMAP.md refreshes the pane, any other edit does not', as
 })
 
 test('the clock of a task in progress is read every half minute, an idle roadmap every five', async ($, on) => {
-  const clock = mock.clock(on)
   let current: RoadmapStatus = STATUS
   const seen = engine(on, () => status(current)())
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
   const reads = seen.argv.length
 
   current = { ...STATUS, active: { ...STATUS.active!, elapsedMinutes: 24 } }
@@ -216,9 +229,9 @@ test('the clock of a task in progress is read every half minute, an idle roadmap
 })
 
 test('no roadmap means no reads on the timer', async ($, on) => {
-  const clock = mock.clock(on)
   const seen = engine(on, () => ({ exitCode: 1, stdout: '' }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
   const reads = seen.argv.length
 
   await clock.advance(20 * 30_000)
@@ -228,6 +241,7 @@ test('no roadmap means no reads on the timer', async ($, on) => {
 test('a session nobody watches gets no pane', async ($, on) => {
   const seen = engine(on, status(STATUS))
   await $.session.start({ cwd: '/', surface: null, isInteractive: false })
+  await settle()
 
   expect(seen.opened).toBe(0)
 })
@@ -240,6 +254,7 @@ test('paused, stale and off-roadmap work are said as the browser viewer says the
   }
   engine(on, () => status(current)())
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
   let ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /23m/ }))?.text).toMatch(/· (paused|en pausa)$/)
   await ui.unmount()
@@ -267,6 +282,7 @@ test('errors and warnings of the roadmap show, suggestions do not', async ($, on
     ],
   }))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await ui.find({ type: 'Text', text: /Two tasks/ }))?.text).toBe('✗ Two tasks are active')
@@ -278,6 +294,7 @@ test('errors and warnings of the roadmap show, suggestions do not', async ($, on
 test('long names are cut to the width of a narrow pane', async ($, on) => {
   engine(on, status(STATUS))
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 24 }, surface: 'terminal' })
   const row = (await ui.find({ type: 'Text', text: /T003/ }))?.text ?? ''
@@ -287,14 +304,11 @@ test('long names are cut to the width of a narrow pane', async ($, on) => {
 })
 
 test('when the CLI cannot run, the pane and /roadmap say why', async ($, on) => {
-  on('command.register', () => ({ value: { command: 'roadmap' } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('ui.status', () => ({ value: undefined }))
-  on('process.run', () => {
+  engine(on, () => {
     throw new Error('spawn node ENOENT')
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   const ran = await $.command.run({ command: 'roadmap', args: '', ...TYPED })
   expect(ran.text).toMatch(/Node\.js 18\+/)
@@ -319,6 +333,7 @@ test('/roadmap init creates the roadmap and /roadmap close closes the pane', asy
     return { value: undefined }
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
 
   const made = await $.command.run({ command: 'roadmap', args: ' INIT ', ...TYPED })
   expect(made.text).toMatch(/ROADMAP\.md/)
@@ -337,4 +352,64 @@ test('a snapshot an earlier version stored is not drawn', async ($, on) => {
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect((await ui.find({ key: 'create' }))?.type).toBe('Button')
   await ui.unmount()
+})
+
+test('the pane names the release in progress and the newest changes', async ($, on) => {
+  engine(on, status({
+    ...STATUS,
+    release: { id: 'v0.2', name: 'Search', done: 2, total: 5 },
+    recent: [
+      { time: '14:02', icon: '▶', text: 'T003 · Search filters recipes by ingredient' },
+      { time: '13:58', icon: '✓', text: 'T001 · Recipe list loads from disk — 6 tests green, checked in the browser' },
+    ],
+  }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
+
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ type: 'Text', text: /v0\.2 · Search/ }))?.text).toBe('v0.2 · Search 2/5')
+    expect((await ui.find({ type: 'Text', text: /14:02/ }))?.text).toBe('14:02 ▶ T003 · Search filters recipes by in…')
+    const long = (await ui.find({ type: 'Text', text: /13:58/ }))?.text ?? ''
+    expect(long.length).toBe(44)
+    await ui.unmount()
+  }
+})
+
+test('a roadmap with no tasks reads as such in the status line', async ($, on) => {
+  const seen = engine(on, status({ ...STATUS, active: null, done: 0, total: 0, progress: 0, blocked: [], next: [], release: null, recent: [] }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await settle()
+
+  expect(seen.status.at(-1)).toMatch(/^Roadmap · (no tasks yet|sin tareas aún)$/)
+})
+
+test('the first prompt does not wait for the roadmap to be read', async ($, on) => {
+  let release = () => {}
+  const held = new Promise<void>(resolve => {
+    release = resolve
+  })
+  const seen = { opened: 0 }
+  clock = mock.clock(on)
+  on('command.register', () => ({ value: { command: 'roadmap' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('ui.status', () => ({ value: undefined }))
+  on('ui.open', () => {
+    seen.opened += 1
+
+    return { value: { isPlaced: true } }
+  })
+  on('process.run', async () => {
+    await held
+
+    return { value: { exitCode: 0, stdout: JSON.stringify(STATUS), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  /* Resolves while the CLI is still running */
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(seen.opened).toBe(0)
+
+  release()
+  await settle()
+  expect(seen.opened).toBe(1)
 })

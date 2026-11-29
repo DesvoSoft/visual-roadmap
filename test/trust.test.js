@@ -114,3 +114,17 @@ test('activity snapshot: uncommitted writes after the roadmap, never the roadmap
   assert.equal(Activity.changed(snap, { ...snap, touched: 2 }), true);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('status reads git without line counts, and the newest commit stands for HEAD', () => {
+  const Git = require('../lib/git.js');
+  const Activity = require('../lib/activity.js');
+  const root = path.join(__dirname, '..');
+  const full = Git.recentCommits(root, 5);
+  const light = Git.recentCommits(root, 5, { stats: false });
+  if (!full.length) return;   /* a tarball without history */
+  assert.deepEqual(light.map(c => [c.hash, c.time, c.subject, c.tasks]), full.map(c => [c.hash, c.time, c.subject, c.tasks]));
+  assert.ok(light.every(c => c.add === 0 && c.del === 0));
+  const given = { hash: 'abc1234', time: 5 };
+  assert.deepEqual(Activity.snapshot(root, path.join(root, 'ROADMAP.md'), { head: given }).head, given);
+  assert.equal(Activity.snapshot(root, path.join(root, 'ROADMAP.md')).head.hash.length >= 7, true);
+});

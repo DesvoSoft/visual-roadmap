@@ -21,6 +21,10 @@ export type RoadmapStatus = {
   blocked: RoadmapTask[]
   next: RoadmapTask[]
   projectEta: string | null
+  /** The release being worked on: the active task's, else the next ready task's. */
+  release?: { id: string; name: string; done: number; total: number } | null
+  /** The newest lines of the roadmap's recent changes. */
+  recent?: { time: string; icon: string; text: string }[]
   activity: { state: string; minutes: number | null; touched: number; task: string | null } | null
   coverage: { covered: number; total: number; pct: number } | null
   issues: { level: string; code: string; text: string }[]

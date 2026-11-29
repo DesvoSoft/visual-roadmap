@@ -3,7 +3,7 @@ title: Visual Roadmap
 subtitle: HOJA DE RUTA
 owner: DesvoSoft
 started: 2026-10-23 01:05
-updated: 2026-11-28 23:38
+updated: 2026-11-29 00:11
 capacity: 1
 version: "0.1"
 ---
@@ -45,12 +45,15 @@ Hoja de ruta del propio proyecto: lo que falta para que más gente lo pruebe y c
 
 | Item | Estado | Progreso | Esfuerzo | Inicio | Fin | Depende | Real | Nota |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T013 Plugin de Claude Code: panel en vivo, /roadmap, skill y hooks sin configurar el proyecto | done | 100% | 2h | 2026-11-28 23:38 | 2026-11-28 23:38 | — | 1.5h | claude plugin validate ok; claude plugin test 7/7; npm test 86/86; sesión headless con --plugin-dir: brief + status line |
+| T013 Plugin de Claude Code: panel en vivo, /roadmap, skill y hooks sin configurar el proyecto | done | 100% | 2h | 2026-11-28 23:38 | 2026-11-28 23:38 | — | 1.5h | claude plugin validate ok; claude plugin test 16/16; npm test 91/91; sesión headless con --plugin-dir e instalación desde GitHub |
+| T014 0.8.0: status 2x más rápido, errores de una línea y 10 bugs de edición corregidos | done | 100% | 1.5h | 2026-11-29 00:10 | 2026-11-29 00:11 | — | 1.5h | npm test 108/108; claude plugin test 19/19; 11 regresiones fallan en 0.7.0 y pasan ahora; status 320→140 ms |
 
 ## Estimaciones
 
 ## Últimos cambios
 
+- 00:11 | ✓ | T014 · 0.8.0: status 2x más rápido, errores de una línea y 10 bugs de edición corregidos — npm test 108/108; claude plugin test 19/19; 11 regresiones fallan en 0.7.0 y pasan ahora; status 320→140 ms | +358 -77
+- 00:10 | ▶ | T014 · 0.8.0: status 2x más rápido, errores de una línea y 10 bugs de edición corregidos
 - 23:38 | ✓ | T013 · Plugin de Claude Code: panel en vivo, /roadmap, skill y hooks sin configurar el proyecto — claude plugin validate ok; claude plugin test 7/7; npm test 86/86; sesión headless con --plugin-dir: brief + status line | +124 -13
 - 23:38 | ▶ | T013 · Plugin de Claude Code: panel en vivo, /roadmap, skill y hooks sin configurar el proyecto
 - 13:33 | ✓ | T003 · Primer npm publish manual y trusted publishing configurado — 0.7.0 en npm a mano; trusted publishing pendiente (npm devuelve 400) | +8 -0

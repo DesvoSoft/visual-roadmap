@@ -110,7 +110,7 @@ With Claude Code there is nothing to set up per project. Install the plugin once
 
 From a shell it is `claude plugin install visual-roadmap --marketplace DesvoSoft/visual-roadmap`. Then, in any project, type `/roadmap init` and ask Claude to plan the work.
 
-- **A pane beside the chat** with the task in progress, its elapsed time and ETA, what is blocked and what comes next. It follows every roadmap command the agent runs, and the status line carries the same in one line (`▶ T004 Search filters · 23m · ETA 14:30`).
+- **A pane beside the chat** with the release being worked on, the task in progress, its elapsed time and ETA, what is blocked, what comes next and the latest changes. It follows every roadmap command the agent runs, and the status line carries the same in one line (`▶ T004 Search filters · 23m · ETA 14:30`).
 - **`/roadmap`** opens the pane, `/roadmap init` creates `ROADMAP.md`, `/roadmap web` opens the full timeline in the browser, `/roadmap close` hides the pane.
 - **The skill and the hooks come with the plugin**, so nothing is written to `.claude/`, and projects without a `ROADMAP.md` are left alone. A project that already ran `init` keeps working: the plugin notices its hooks and does not repeat them.
 - **The command is on the agent's PATH**: inside Claude Code, `visual-roadmap start T004` works without `npx` and without adding the package to the project.

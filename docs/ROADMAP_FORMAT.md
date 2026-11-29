@@ -47,7 +47,7 @@ now_task:
 - Dentro de una versión puedes agrupar tareas con subtítulos `#### Nombre` seguidos de su tabla. El timeline los muestra como subgrupos plegables con su propio avance. `add --group "Nombre"` coloca la tarea en ese subgrupo y lo crea si falta.
 - `Depende` contiene IDs separados por comas. El orden de las filas representa la secuencia prevista para la proyección.
 - `now_task.started_at` y `updated` usan fecha y hora local `AAAA-MM-DD HH:mm`. `now_task.expected` es una duración estimada desde el inicio, por ejemplo `90m`, `01:30` o `2h`.
-- Una línea de `## Estimaciones` expresa **tiempo restante** en el momento registrado, seguido de la razón. No reescribas la estimación inicial ni agregues entradas por el solo paso del tiempo.
+- Una línea de `## Estimaciones` expresa **tiempo restante** en el momento registrado, seguido de la razón. No reescribas la estimación inicial ni agregues entradas por el solo paso del tiempo. `resume` añade una por su cuenta (razón `resumed`) cuando la pausa ocurrió después de una ETA revisada: registra lo que faltaba al pausar, para que la pausa no cuente como retraso.
 - Puedes añadir una columna `Real` con la duración de tareas terminadas. El visor la usa para ajustar las proyecciones siguientes.
 - Las fechas y ETA calculadas son orientativas. Los porcentajes, tareas terminadas y pruebas registradas deben corresponder a trabajo verificable.
 

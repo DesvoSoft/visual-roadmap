@@ -4,16 +4,35 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
 ### Added
 - Claude Code plugin: `/plugin install visual-roadmap --marketplace DesvoSoft/visual-roadmap`. It brings the skill and the hooks, so a project needs no setup beyond its `ROADMAP.md`, and adds a pane beside the chat (task in progress, elapsed time, ETA, blocked and next tasks, problems), a status line entry and `/roadmap` (`init`, `web`, `close`). Projects without a roadmap are left alone, and a project that already has the hooks from `init` does not get them twice. The plugin also puts `visual-roadmap` on the PATH of the commands the agent runs, so no `npx` and no dev dependency are needed.
 - `live --detach`: starts the viewer in the background and answers in one line with its address. It reuses a viewer that already shows the same roadmap, moves to the next port when the one asked for is taken, and stops by itself after an hour with no viewer open (`serve --idle-exit <minutes>`).
 - `init --plugin`: writes `ROADMAP.md` and nothing else.
+- `status --json` reports the release being worked on (`release`: id, name, done, total) and the three newest changes (`recent`); the plugin's pane shows both.
+- Flags accept `--flag=value`.
 
 ### Changed
 - `live` uses the nearest `ROADMAP.md` upwards, as the agent commands do, instead of only the current directory.
+- `status` and the session brief take less than half the time (about 320 ms → 140 ms on Windows): two git calls instead of four, and no line counts where nothing shows them. The hook that runs after each tool call returns earlier for `Read` and MCP calls that carry no image.
+- An unknown command answers in one line and suggests the nearest one (`Unknown command: stat. Did you mean  status?`) instead of printing the whole help.
+- A flag that needs a value says so (`--expected needs a value`) instead of writing `true` into the roadmap. Text flags (`--note`, `--release`, `--group`…) take the next argument even when it starts with `--`.
+- `start --expected`, `add --effort` and `split` accept minutes written as `45min` and store them as `45m`.
+- `init` ends with its message in English, like the rest of the CLI.
 
 ### Fixed
 - `init --modular` no longer warns about a `viewer/log.js` that does not exist.
+- Commands edited the wrong row when an earlier row listed the task in another column (a task that depends on `T002` was taken for `T002`). A task is now found by its Item cell, or by an `ID` column when the table has one.
+- Tables, headings and list items inside a code fence (`````` or `~~~`) are left alone: an example table in the prose is no longer edited, numbered or taken for a release.
+- Blank lines the author left are kept. Edits collapsed every run of blank lines in the file, also inside `~~~` blocks.
+- A pause taken after a revised ETA now moves that ETA: `resume` records the time that was left as the estimate from then on. Before, the task read as overdue as soon as it resumed.
+- `done` on a task whose start has no time of day (`2026-11-20`) no longer records a duration of hundreds of hours.
+- `add --note` was dropped when the table had no `Nota` column, and `--depends` when it had no `Depende`: the column is added.
+- `add` without `--release` went to the first release when the headings carry no name (`### v0.1`).
+- A task name with `|` is escaped once wherever it is copied, and the recent-changes and estimate lines are read back whole; a name with quotes or a backslash reads back as written from `now_task`.
+- `status` no longer shows a project ETA for a roadmap with no tasks, and `eta` without a time says what is missing.
+- `init --project` keeps `$` in a name as typed.
 
 ## [0.7.0] - 2026-10-23
 
@@ -132,7 +151,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Local server with SSE updates and a portable single-file `roadmap.html`.
 - `init`, `live`, `serve`, `open` and `skill` commands.
 
-[Unreleased]: https://github.com/DesvoSoft/visual-roadmap/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/DesvoSoft/visual-roadmap/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/DesvoSoft/visual-roadmap/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/DesvoSoft/visual-roadmap/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/DesvoSoft/visual-roadmap/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/DesvoSoft/visual-roadmap/compare/v0.5.0...v0.5.1

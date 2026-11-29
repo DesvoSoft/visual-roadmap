@@ -1,6 +1,6 @@
 {
   "name": "visual-roadmap",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Live roadmap inside Claude Code: a pane with the current task, ETA and what comes next, kept current by the agent with one-line commands.",
   "author": { "name": "DesvoSoft" },
   "homepage": "https://github.com/DesvoSoft/visual-roadmap#readme",

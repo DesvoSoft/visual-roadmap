@@ -22,6 +22,10 @@ const BARE    = !ARGS[0] || (ARGS[0].startsWith('-') && !['--help', '-h', '--ver
 const CMD     = BARE ? (process.stdout.isTTY ? 'up' : 'help') : ARGS[0];
 const POS     = [];
 const BOOLEAN_FLAGS = new Set(['force', 'modular', 'json', 'strict', 'no-agents', 'install', 'hooks', 'no-hooks', 'brief', 'final', 'no-install', 'no-open', 'no-git-hook', 'plugin', 'detach']);
+/* Free text: the next argument is the value even when it starts with "--" (a note that
+   reads "--fixed flaky test"). VALUE_FLAGS cannot be bare: `--expected` alone is a mistake. */
+const TEXT_FLAGS  = new Set(['note', 'reason', 'context', 'release', 'group', 'project', 'owner', 'icon']);
+const VALUE_FLAGS = new Set([...TEXT_FLAGS, 'expected', 'actual', 'effort', 'depends', 'after', 'diff', 'file', 'port', 'viewer-dir', 'lang', 'agent', 'idle-exit']);
 const FLAGS   = parseFlags(BARE ? ARGS : ARGS.slice(1));
 
 /* ── utils ───────────────────────────────────────────── */
@@ -29,11 +33,17 @@ const FLAGS   = parseFlags(BARE ? ARGS : ARGS.slice(1));
 function parseFlags(args) {
   const f = {};
   for (let i = 0; i < args.length; i++) {
-    if (args[i].startsWith('--')) {
-      const k = args[i].slice(2);
-      const v = !BOOLEAN_FLAGS.has(k) && args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : true;
-      f[k] = v;
-    } else POS.push(args[i]);
+    if (!args[i].startsWith('--')) { POS.push(args[i]); continue; }
+    const eq = args[i].indexOf('=');
+    const k = args[i].slice(2, eq === -1 ? undefined : eq);
+    if (eq !== -1) { f[k] = args[i].slice(eq + 1); continue; }
+    const next = args[i + 1];
+    const takes = !BOOLEAN_FLAGS.has(k) && next != null && (TEXT_FLAGS.has(k) || !next.startsWith('--'));
+    if (!takes && VALUE_FLAGS.has(k)) {
+      process.stdout.write(`✗  --${k} needs a value, e.g. --${k}${TEXT_FLAGS.has(k) ? ' "text"' : ' 40m'}\n`.replace('--file 40m', '--file ROADMAP.md').replace('--port 40m', '--port 3580'));
+      process.exit(1);
+    }
+    f[k] = takes ? args[++i] : true;
   }
   return f;
 }
@@ -100,13 +110,7 @@ function cmdInit({ quiet = false } = {}) {
 
   /* The Claude Code plugin already carries the skill, the hooks and the viewer:
      the project only needs its roadmap. One line, nothing else written. */
-  if (FLAGS.plugin) {
-    if (fs.existsSync(roadmapFile) && !FLAGS.force) { warn(`${path.relative(CWD, roadmapFile)} already exists — use --force to overwrite`); return; }
-    fs.writeFileSync(roadmapFile, fs.readFileSync(path.join(SELF, 'templates', 'ROADMAP.seed.md'), 'utf8')
-      .replace(/\[PROJECT_NAME\]/g, projectName).replace(/\[OWNER\]/g, owner).replace(/\[NOW\]/g, now));
-    ok(`Created  → ${path.relative(CWD, roadmapFile)}`);
-    return;
-  }
+  if (FLAGS.plugin) { writeSeed(); return; }
 
   log('');
   log(gold('  ╔═══════════════════════════════╗'));
@@ -115,13 +119,19 @@ function cmdInit({ quiet = false } = {}) {
   log('');
 
   /* 1. Create ROADMAP.md */
-  if (fs.existsSync(roadmapFile) && !FLAGS.force) {
-    warn(`${path.relative(CWD, roadmapFile)} already exists — use --force to overwrite`);
-  } else {
+  writeSeed();
+
+  /* ROADMAP.md from the seed; an existing one is never touched without --force.
+     Replacer functions: a name like "Cost $& Co" must land as typed, not as a pattern. */
+  function writeSeed() {
+    if (fs.existsSync(roadmapFile) && !FLAGS.force) {
+      warn(`${path.relative(CWD, roadmapFile)} already exists — use --force to overwrite`);
+      return;
+    }
     const seed = fs.readFileSync(path.join(SELF, 'templates', 'ROADMAP.seed.md'), 'utf8')
-      .replace(/\[PROJECT_NAME\]/g, projectName)
-      .replace(/\[OWNER\]/g, owner)
-      .replace(/\[NOW\]/g, now);
+      .replace(/\[PROJECT_NAME\]/g, () => projectName)
+      .replace(/\[OWNER\]/g, () => owner)
+      .replace(/\[NOW\]/g, () => now);
     fs.writeFileSync(roadmapFile, seed);
     ok(`Created  → ${path.relative(CWD, roadmapFile)}`);
   }
@@ -159,9 +169,9 @@ function cmdInit({ quiet = false } = {}) {
 
   if (quiet) return;
   log('');
-  log(bold('  ¡Listo para usar!'));
-  log(`  Ejecuta ${bold('visual-roadmap live')} para ver ${bold(path.relative(CWD, roadmapFile))} en vivo.`);
-  log('  El agente actualiza tareas y estimaciones cuando cambian, sin escrituras periódicas.');
+  log(bold('  Ready.'));
+  log(`  Run ${bold('visual-roadmap live')} to watch ${bold(path.relative(CWD, roadmapFile))} in the browser.`);
+  log('  The agent updates tasks and estimates when they change; nothing is written just because time passed.');
   log('');
 }
 
@@ -476,7 +486,13 @@ function agentCommand(run) {
 /* What the working tree and git say, for the brief and status (fails soft without git). */
 function observed(file) {
   const root = path.dirname(file);
-  try { return { activity: require('../lib/activity.js').snapshot(root, file), commits: require('../lib/git.js').recentCommits(root, 60) }; }
+  try {
+    /* Two git calls instead of four: no line counts (nothing here shows them), and the
+       newest commit doubles as HEAD. */
+    const commits = require('../lib/git.js').recentCommits(root, 60, { stats: false });
+    const head = commits[0] ? { hash: commits[0].hash, time: commits[0].time } : undefined;
+    return { activity: require('../lib/activity.js').snapshot(root, file, { head }), commits };
+  }
   catch { return {}; }
 }
 
@@ -484,7 +500,7 @@ function cmdStatus() {
   agentCommand((Agent, text) => {
     const s = Agent.status(text, Date.now(), lang(), observed(roadmapPath()));
     if (FLAGS.json) { log(JSON.stringify(s, null, 2)); return; }
-    log(`${bold(s.title)}  ${s.done}/${s.total} tasks · ${s.progress}%${s.projectEta ? ' · project ETA ' + s.projectEta : ''}${s.coverage ? ' · ' + s.coverage.pct + '% commits on a task' : ''}`);
+    log(`${bold(s.title)}  ${s.done}/${s.total} tasks · ${s.progress}%${s.total && s.projectEta ? ' · project ETA ' + s.projectEta : ''}${s.coverage ? ' · ' + s.coverage.pct + '% commits on a task' : ''}`);
     if (s.active) {
       const a = s.active;
       log(`  now    ${bold(a.id || '—')} ${a.name} · ${a.elapsedMinutes ?? '?'}m elapsed${a.etaAt ? ' · ETA ' + a.etaAt : ''}`);
@@ -613,6 +629,11 @@ function reactToHook(event, input) {
   /* Called by the Claude Code plugin: a project that ran `init` has these hooks in
      its own settings, and two briefs or two reminders would be noise. */
   if (FLAGS.plugin && projectHasHooks(base)) return;
+  if (event === 'post-tool-use' && input.tool_name && !CODE_TOOLS.includes(input.tool_name) && !process.env.VISUAL_ROADMAP_HOOK_DUMP) {
+    let shot = null;
+    try { shot = require('../lib/shot-hook.js').fromPayload(input, { cwd: base }); } catch {}
+    if (!shot) return;
+  }
   const Agent = require('../lib/agent.js');
   const text = fs.readFileSync(file, 'utf8');
   if (event === 'session-start') { hookSay(event, Agent.brief(text, Date.now(), lang(), observed(file))); return; }
@@ -730,7 +751,10 @@ const cmdBlock    = () => agentCommand((A, text) => A.block(text, POS[0], rest(1
 const cmdPause    = () => agentCommand((A, text) => A.pause(text, POS[0], rest(1)));
 const cmdResume   = () => agentCommand((A, text) => A.resume(text, POS[0]));
 const cmdProgress = () => agentCommand((A, text) => A.progress(text, POS[0], POS[1]));
-const cmdEta      = () => agentCommand((A, text) => A.eta(text, POS[0], POS[1], rest(2)));
+const cmdEta      = () => agentCommand((A, text) => {
+  if (POS[0] && !POS[1]) throw new Error(`Missing remaining time: visual-roadmap eta ${POS[0]} 25m "reason"`);
+  return A.eta(text, POS[0], POS[1], rest(2));
+});
 const cmdLog      = () => agentCommand((A, text) => A.note(text, rest(0), { icon: FLAGS.icon, diff: FLAGS.diff }));
 
 /* ── screenshots ─────────────────────────────────────── */
@@ -767,6 +791,26 @@ function cmdShots() {
 }
 
 /* ── router ───────────────────────────────────────────── */
+
+/** The command a typo most likely meant: a shared prefix, or at most two edits away. */
+function nearestCommand(typed, names) {
+  const word = String(typed).toLowerCase();
+  const letters = text => [...text].sort().join('');
+  const distance = (a, b) => {
+    if (a !== b && letters(a) === letters(b)) return 1;   /* swapped letters: doen → done */
+    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row = next;
+    }
+    return row[b.length];
+  };
+  const prefix = word.length >= 3 && names.find(name => name.startsWith(word) || word.startsWith(name));
+  if (prefix) return prefix;
+  const [best] = names.map(name => [name, distance(word, name)]).sort((a, b) => a[1] - b[1]);
+  return best && best[1] <= 2 ? best[0] : null;
+}
 
 const CMDS = {
   up:      cmdUp,
@@ -806,7 +850,7 @@ const fn = CMDS[CMD];
 if (fn) {
   fn();
 } else {
-  err(`Unknown command: ${CMD}`);
-  cmdHelp();
+  const near = nearestCommand(CMD, Object.keys(CMDS).filter(name => !name.startsWith('-')));
+  err(`Unknown command: ${CMD}.${near ? ` Did you mean  ${near}?` : ''}  List them with  visual-roadmap help`);
   process.exit(1);
 }

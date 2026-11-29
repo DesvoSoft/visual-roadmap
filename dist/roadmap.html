@@ -1963,9 +1963,28 @@ html[data-theme="light"] .tl-chip--slip { color: #9a6a00; }
     return { data, body: src.slice(m[0].length), raw: m[1] };
   }
 
+  /** Split "a | b \\| c | d" on its separators; an escaped pipe belongs to the text. */
+  function pipes(text) {
+    const out = [];
+    let cur = '';
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '\\' && text[i + 1] === '|') { cur += '|'; i++; continue; }
+      if (text[i] === '|') { out.push(cur.trim()); cur = ''; continue; }
+      cur += text[i];
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
   function scalar(v) {
     let s = String(v).trim();
-    if (/^".*"$/.test(s) || /^'.*'$/.test(s)) s = s.slice(1, -1);
+    const quoted = /^".*"$/.test(s) || /^'.*'$/.test(s);
+    if (quoted) {
+      /* The CLI writes awkward values with JSON.stringify: read those back as written */
+      let parsed = null;
+      if (s[0] === '"') { try { parsed = JSON.parse(s); } catch { parsed = null; } }
+      return typeof parsed === 'string' ? parsed : s.slice(1, -1);
+    }
     if (s === 'true') return true;
     if (s === 'false') return false;
     if (s === 'null' || s === '~') return null;
@@ -2232,14 +2251,14 @@ html[data-theme="light"] .tl-chip--slip { color: #9a6a00; }
       /* ---- recent changes / activity feed ---- */
       if (/^(estimaciones|cambios de estimacion|estimate changes|estimates)$/.test(section)) {
         const em = /^\s*[-*]\s+([^|]+)\|\s*([^|]+)\|\s*([^|]+)(?:\|\s*(.*))?$/.exec(line);
-        if (em) doc.estimateChanges.push({ at: em[1].trim(), taskId: em[2].trim(), remaining: em[3].trim(), reason: (em[4] || '').trim() });
+        if (em) doc.estimateChanges.push({ at: em[1].trim(), taskId: em[2].trim(), remaining: em[3].trim(), reason: (em[4] || '').trim().replace(/\\\|/g, '|') });
         i++;
         continue;
       }
       if (/^(ultimos[- ]cambios|cambios[- ]recientes|recent[- ]changes|actividad|activity)$/.test(section)) {
         const cm = /^\s*[-*]\s+(.+)$/.exec(line);
         if (cm) {
-          const parts = cm[1].split('|').map(s => s.trim());
+          const parts = pipes(cm[1]);
           if (parts.length >= 3) {
             doc.recentChanges.push({
               time: parts[0],
